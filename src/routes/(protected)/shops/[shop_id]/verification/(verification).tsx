@@ -110,8 +110,8 @@ export default function VerificationRoute() {
   
   const validateRejectForm = (): boolean => {
     const newErrors: Record<string, string> = {};
-    if (!rejectReason().trim()) {
-      newErrors.reason = "Rejection reason is required";
+    if (rejectReason().trim().length < 10) {
+      newErrors.reason = "Rejection reason must be at least 10 characters";
     }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
