@@ -36,7 +36,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Authentication regression tests
+      - name: Frontend regression tests
         run: node --experimental-strip-types --test tests/*.test.mjs
 
       - name: Typecheck

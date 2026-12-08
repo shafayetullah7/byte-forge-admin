@@ -58,7 +58,7 @@ export function parseTagImportJson(raw: string): {
       const path = issue.path.length > 0 ? `${issue.path.join(".")}: ` : "";
       return { parseError: `${path}${issue.message}` };
     }
-    return { payload: result.data };
+    return { payload: result.data.groups };
   } catch (error) {
     if (error instanceof SyntaxError) {
       return { parseError: `Invalid JSON: ${error.message}` };
