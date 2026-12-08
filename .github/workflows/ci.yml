@@ -44,5 +44,8 @@ jobs:
 
       - name: Build
         env:
-          VITE_API_BASE_URL: https://api-agro.aponika.com/api/v1
+          VITE_API_BASE_URL: http://127.0.0.1:33005/api/v1
         run: pnpm build
+
+      - name: Built server authorization smoke
+        run: node tests/ssr-authorization-smoke.mjs

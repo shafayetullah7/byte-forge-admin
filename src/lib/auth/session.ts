@@ -10,12 +10,15 @@ import { isUnauthorized } from "~/lib/api/auth-cookies";
 /**
  * Server-side session loader
  */
-export const getSession = query(async () => {
+export const getSession = query(async (required = false) => {
   "use server";
   try {
     return await authApi.checkAuth();
   } catch (error) {
-    if (isUnauthorized(error)) return null;
+    if (isUnauthorized(error)) {
+      if (required) throw redirect("/login");
+      return null;
+    }
     throw error;
   }
 }, "admin-session");
@@ -40,4 +43,5 @@ export const logoutAction = action(async () => {
 /**
  * Hook to access the current session
  */
-export const useSession = () => createAsync(() => getSession());
+export const useSession = (required = false) =>
+  createAsync(() => getSession(required), { deferStream: true });
