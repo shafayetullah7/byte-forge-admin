@@ -1,5 +1,6 @@
 import { query, createAsync, action, redirect } from "@solidjs/router";
 import { authApi } from "~/lib/api/endpoints/auth.api";
+import { isUnauthorized } from "~/lib/api/auth-cookies";
 
 /**
  * Session Management for ByteForge Admin
@@ -14,8 +15,8 @@ export const getSession = query(async () => {
   try {
     return await authApi.checkAuth();
   } catch (error) {
-    // Fail silently for session checks
-    return null;
+    if (isUnauthorized(error)) return null;
+    throw error;
   }
 }, "admin-session");
 
@@ -26,10 +27,8 @@ export const logoutAction = action(async () => {
   "use server";
   try {
     await authApi.logout();
-  } catch (error: any) {
-    if (error?.statusCode !== 401) {
-      console.error("[Auth] Logout error:", error);
-    }
+  } catch (error) {
+    if (!isUnauthorized(error)) return { success: false as const, message: "Sign out failed. Please retry." };
   }
 
   // Action handles redirecting and clearing cache automatically

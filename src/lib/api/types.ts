@@ -106,7 +106,6 @@ export interface CompleteAdminRegistrationDto extends RegisterLocalAdminDto {
  * Login response data
  */
 export interface LoginResponse {
-  tokens: AuthTokens;
   admin: AdminUser;
 }
 

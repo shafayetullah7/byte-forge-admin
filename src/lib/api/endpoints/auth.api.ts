@@ -43,13 +43,14 @@ export const authApi = {
   checkAuth: async (headers?: HeadersInit): Promise<AdminUser> => {
     return fetcher<AdminUser>("/admin/auth/check", {
       headers,
-      strict: false,
+      redirectOnUnauthorized: false,
     });
   },
 
   logout: async (): Promise<void> => {
     return fetcher<void>("/admin/auth/logout", {
       method: "POST",
+      redirectOnUnauthorized: false,
     });
   },
 };

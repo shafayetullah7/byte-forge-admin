@@ -1,8 +1,12 @@
 import { ApiError } from "./types";
+import { createRefreshCoordinator, classifyRefresh, refreshAcrossTabs } from "./refresh-coordinator";
+import { getCookieValue, mergeAdminCookies } from "./auth-cookies";
+import type { getRequestEvent } from "solid-js/web";
 
 export interface FetchOptions extends RequestInit {
   params?: Record<string, string | number | boolean | undefined>;
-  strict?: boolean; // If true, redirects to /login on 401. Default: true
+  strict?: boolean; // Enable authentication recovery. Default: true
+  redirectOnUnauthorized?: boolean;
   responseType?: "json" | "blob" | "text";
   unwrapData?: boolean; // If false, returns full response (with meta). Default: true
 }
@@ -37,233 +41,130 @@ export const buildURL = (
   return url.toString();
 };
 
-/**
- * Utility to extract a cookie from a cookie string
- */
-function getCookieFromStr(cookieStr: string, name: string): string | undefined {
-  if (!cookieStr) return undefined;
+const coordinator = createRefreshCoordinator<Response>();
+const TIMEOUT_MS = 15000;
 
-  // Handle both cases: cookie at start and cookie in middle/end
-  const regex = new RegExp(`(?:^|;\\s*)${name}=([^;]*)`);
-  const match = cookieStr.match(regex);
-  return match ? match[1] : undefined;
+function csrf(headers: Headers): string | undefined {
+  return getCookieValue(import.meta.env.SSR ? headers.get("cookie") : document.cookie, "xsrf-token");
 }
 
-/**
- * Universal cookie getter (Works in Browser and during SSR)
- */
-function getUniversalCookie(
-  name: string,
-  headers?: Headers
-): string | undefined {
-  // Browser: read from document.cookie
-  if (typeof window !== "undefined") {
-    return getCookieFromStr(document.cookie, name);
-  }
-
-  // SSR/Node: Try headers first
-  if (headers) {
-    const cookieHeader = headers.get("cookie");
-    if (cookieHeader) return getCookieFromStr(cookieHeader, name);
-  }
-
-  return undefined;
+function applyCsrf(headers: Headers, method: string): void {
+  if (["GET", "HEAD", "OPTIONS"].includes(method)) return;
+  const value = csrf(headers);
+  if (value) headers.set("X-XSRF-TOKEN", value);
+  else headers.delete("X-XSRF-TOKEN");
 }
 
-/**
- * Silent Refresh State
- */
-let isRefreshing = false;
-let refreshPromise: Promise<Response> | null = null;
-let refreshAttempts = 0;
-const MAX_REFRESH_ATTEMPTS = 1;
+function requestSignal(signal?: AbortSignal | null): AbortSignal {
+  const timeout = AbortSignal.timeout(TIMEOUT_MS);
+  return signal ? AbortSignal.any([signal, timeout]) : timeout;
+}
 
-/**
- * Hardened Fetcher with SSR, CSRF, and Binary support
- */
-export async function fetcher<T>(
-  endpoint: string,
-  options: FetchOptions = {}
-): Promise<T> {
-  const {
-    params,
-    strict = true,
-    responseType,
-    unwrapData = true,
-    ...fetchOptions
-  } = options;
+export async function fetcher<T>(endpoint: string, options: FetchOptions = {}): Promise<T> {
+  const { params, strict = true, redirectOnUnauthorized = true, responseType, unwrapData = true, signal, ...init } = options;
   const url = buildURL(endpoint, params);
-
-  const headers = new Headers(fetchOptions.headers || {});
-  if (
-    !headers.has("Content-Type") &&
-    !(fetchOptions.body instanceof FormData)
-  ) {
+  const headers = new Headers(init.headers);
+  if (init.body != null && !headers.has("Content-Type") && !(init.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
   }
-
-  // 1. SSR Context Identification
-  let event: any;
+  let event: ReturnType<typeof getRequestEvent> | undefined;
   if (import.meta.env.SSR) {
-    const { getRequestEvent } = await import("solid-js/web");
-    try {
-      event = getRequestEvent();
-      if (event && !headers.has("cookie")) {
-        const cookie = event.request.headers.get("cookie");
-        if (cookie) headers.set("cookie", cookie);
+    const web = await import("solid-js/web");
+    event = web.getRequestEvent();
+    if (event) {
+      for (const name of ["cookie", "origin", "referer", "user-agent"]) {
+        const value = event.request.headers.get(name);
+        if (value && !headers.has(name)) headers.set(name, value);
       }
-    } catch (e) {
-      console.warn("[API] SSR event missing", e);
     }
   }
+  const method = (init.method ?? "GET").toUpperCase();
+  applyCsrf(headers, method);
+  const makeRequest = (requestHeaders: Headers) => fetch(url, {
+    ...init, headers: requestHeaders, credentials: "include", cache: "no-store", redirect: "error",
+    signal: requestSignal(signal),
+  });
 
-  // 2. Universal CSRF Token injection
-  const method = fetchOptions.method?.toUpperCase() || "GET";
-  const stateChangingMethods = ["POST", "PUT", "DELETE", "PATCH"];
-  if (stateChangingMethods.includes(method)) {
-    const xsrfToken = getUniversalCookie("xsrf-token", headers);
-    if (xsrfToken) headers.set("X-XSRF-TOKEN", xsrfToken);
+  async function forward(response: Response): Promise<void> {
+    if (import.meta.env.SSR && event) {
+      const { propagateSetCookies } = await import("./api-client.server");
+      propagateSetCookies(event, response);
+    }
   }
-
-  const makeRequest = (opts: RequestInit, currentHeaders: Headers) =>
-    fetch(url, {
-      ...opts,
-      headers: currentHeaders,
-      credentials: "include",
-    });
 
   try {
-    let response = await makeRequest(fetchOptions, headers);
-
-    // 3. Silent Refresh & Token Rotation Handling
-    const isAuthRoute =
-      endpoint.startsWith("/admin/auth/login") ||
-      endpoint.startsWith("/admin/auth/refresh") ||
-      endpoint.startsWith("/admin/auth/register");
-
+    let response = await makeRequest(headers);
+    const isAuthRoute = /^\/?admin\/auth\/(login|register|refresh)(\/|$)/.test(endpoint);
     if (response.status === 401 && strict && !isAuthRoute) {
-      // 3.1 Deduplicate refresh calls and prevent infinite retries
-      if (!isRefreshing && refreshAttempts < MAX_REFRESH_ATTEMPTS) {
-        isRefreshing = true;
-        refreshAttempts++;
-        refreshPromise = fetch(`${API_BASE_URL}/admin/auth/refresh`, {
-          method: "POST",
-          credentials: "include",
-        }).finally(() => {
-          isRefreshing = false;
-          refreshPromise = null;
+      const snapshot = headers.get("cookie");
+      const refresh = async () => {
+        const refreshHeaders = new Headers();
+        for (const name of ["cookie", "origin", "referer", "user-agent"]) {
+          const value = headers.get(name);
+          if (value) refreshHeaders.set(name, value);
+        }
+        applyCsrf(refreshHeaders, "POST");
+        if (!refreshHeaders.has("X-XSRF-TOKEN")) {
+          throw new ApiError("Session verification temporarily unavailable", 503);
+        }
+        if (import.meta.env.SSR) {
+          const { canForwardCookies } = await import("./api-client.server");
+          if (!canForwardCookies(event)) throw new ApiError("Cannot refresh session in this request", 503);
+        }
+        return fetch(buildURL("/admin/auth/refresh"), {
+          method: "POST", headers: refreshHeaders, credentials: "include", cache: "no-store", redirect: "error",
+          signal: AbortSignal.timeout(TIMEOUT_MS),
         });
-      }
-
-      // 3.2 Wait for refresh to complete if a refresh is in progress
-      if (refreshPromise) {
-        const refreshResponse = await refreshPromise;
-
-        if (refreshResponse?.ok) {
-          // Reset counter on successful refresh
-          refreshAttempts = 0;
-
-          // ROTATION: Clone headers for retry safety and update XSRF token
-          const retryHeaders = new Headers(headers);
-          const newXsrfToken = getUniversalCookie("xsrf-token", retryHeaders);
-
-          if (newXsrfToken && stateChangingMethods.includes(method)) {
-            retryHeaders.set("X-XSRF-TOKEN", newXsrfToken);
-          }
-
-          response = await makeRequest(fetchOptions, retryHeaders);
-        } else {
-          // 3.3 Terminal Auth Failure: Reset counter and redirect
-          refreshAttempts = 0;
-
-          // For server-side: use redirect
-          if (import.meta.env.SSR) {
-            const { redirect } = await import("@solidjs/router");
-            throw redirect("/login");
-          }
-
-          // For client-side: navigate
-          if (typeof window !== "undefined") {
-            window.location.href = "/login";
-            return {} as T;
-          }
-        }
-      }
-    }
-
-    // 4. SSR Cookie Propagation
-    if (import.meta.env.SSR && event) {
+      };
+      let refreshed: Response;
       try {
-        const { appendResponseHeader } = await import("vinxi/http");
-        // FIX: Prevent ERR_HTTP_HEADERS_SENT by checking if headers are already dispatched
-        const isResponseFinished =
-          event.nativeEvent.node.res.headersSent ||
-          event.nativeEvent.node.res.writableEnded;
-
-        if (!isResponseFinished) {
-          // Proper type casting for getSetCookie
-          let setCookies: string[] = [];
-          const headersAny = response.headers as unknown as {
-            getSetCookie?: () => string[];
-          };
-          if (typeof headersAny.getSetCookie === "function") {
-            setCookies = headersAny.getSetCookie();
-          }
-
-          setCookies.forEach((cookie: string) => {
-            appendResponseHeader(event.nativeEvent, "Set-Cookie", cookie);
-          });
+        refreshed = await coordinator.run(import.meta.env.SSR, event?.request, snapshot ?? "", () => {
+          if (import.meta.env.SSR || typeof navigator === "undefined" || !navigator.locks) return refresh();
+          return refreshAcrossTabs(
+            (operation) => navigator.locks.request("byte-forge-admin-refresh", { signal: AbortSignal.timeout(TIMEOUT_MS) }, operation),
+            () => fetch(buildURL("/admin/auth/check"), { credentials: "include", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS) }),
+            refresh,
+            (result) => result.status,
+          );
+        });
+      } catch {
+        throw new ApiError("Session verification temporarily unavailable", 503);
+      }
+      const outcome = classifyRefresh(refreshed.status);
+      if (outcome === "unavailable") throw new ApiError("Session verification temporarily unavailable", 503);
+      if (outcome === "retry") {
+        await forward(refreshed);
+        const retryHeaders = new Headers(headers);
+        if (import.meta.env.SSR) {
+          retryHeaders.set("cookie", mergeAdminCookies(snapshot, refreshed.headers.getSetCookie()));
         }
-      } catch (e) {
-        console.warn("[API] Cookie sync failed", e);
+        applyCsrf(retryHeaders, method);
+        response = await makeRequest(retryHeaders);
       }
     }
-
-    // 5. Error Normalization
+    await forward(response);
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
-      throw new ApiError(
-        errorData.message || `API Error: ${response.status}`,
-        response.status,
-        errorData
-      );
+      if (response.status === 401 && strict && !isAuthRoute && redirectOnUnauthorized) {
+        if (import.meta.env.SSR) {
+          const { redirect } = await import("@solidjs/router");
+          throw redirect("/login");
+        }
+        window.location.assign("/login");
+      }
+      const message = typeof errorData?.message === "string" ? errorData.message : `API Error: ${response.status}`;
+      throw new ApiError(message, response.status, errorData);
     }
-
-    if (response.status === 204) return {} as T;
-
-    // 6. Polymorphic Body Parsing
-    if (responseType === "blob") {
-      return (await response.blob()) as unknown as T;
-    }
-
-    if (responseType === "text") {
-      return (await response.text()) as unknown as T;
-    }
-
-    // Default to JSON with automatic unwrapping
-    const result = await response.json().catch(() => ({}));
-
-    // If unwrapData is false, return the full response (includes meta)
-    if (unwrapData === false) {
-      return result as T;
-    }
-
-    // Default: unwrap and return data
-    if (
-      result &&
-      typeof result === "object" &&
-      "success" in result &&
-      "data" in result
-    ) {
-      return result.data as T;
-    }
+    if (response.status === 204) return undefined as T;
+    if (responseType === "blob") return (await response.blob()) as T;
+    if (responseType === "text") return (await response.text()) as T;
+    const result = await response.json();
+    if (!unwrapData) return result as T;
+    if (result && typeof result === "object" && "success" in result && "data" in result) return result.data as T;
     return result as T;
   } catch (error) {
     if (error instanceof Response || error instanceof ApiError) throw error;
-    throw new ApiError(
-      error instanceof Error ? error.message : "Network request failed",
-      0
-    );
+    throw new ApiError("API request or session verification unavailable", 503);
   }
 }
 
