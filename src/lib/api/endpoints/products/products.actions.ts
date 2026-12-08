@@ -1,15 +1,11 @@
 "use action";
 
-import { action, revalidate } from "@solidjs/router";
+import { action, reload } from "@solidjs/router";
+import { getAdminProducts, getAdminProduct } from "./products.api";
 import { apiClient } from "../../api-client";
 
-function revalidateProductCaches(productId?: string) {
-  revalidate("admin-products");
-  if (productId) {
-    revalidate(["admin-product-detail", productId]);
-  } else {
-    revalidate("admin-product-detail");
-  }
+function getProductCachesKeys(productId?: string): string[] {
+  return [getAdminProducts.key, productId ? getAdminProduct.keyFor(productId) : getAdminProduct.key];
 }
 
 export const archiveAdminProduct = action(
@@ -18,7 +14,7 @@ export const archiveAdminProduct = action(
       method: "PATCH",
       body: JSON.stringify({ reason: input.reason }),
     });
-    revalidateProductCaches(input.productId);
+    throw reload({ revalidate: getProductCachesKeys(input.productId) });
   },
   "archive-admin-product",
 );
@@ -27,5 +23,5 @@ export const restoreAdminProduct = action(async (productId: string): Promise<voi
   await apiClient(`/admin/products/${productId}/restore`, {
     method: "PATCH",
   });
-  revalidateProductCaches(productId);
+  throw reload({ revalidate: getProductCachesKeys(productId) });
 }, "restore-admin-product");

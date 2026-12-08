@@ -1,23 +1,19 @@
 "use action";
 
-import { action, revalidate } from "@solidjs/router";
+import { action, reload } from "@solidjs/router";
+import { getAdminArticles, getAdminArticle } from "./articles.api";
 import { apiClient } from "../../api-client";
 import type { AdminArticleDetail } from "./articles.types";
 
-function revalidateArticleCaches(articleId?: string) {
-  revalidate("admin-articles");
-  if (articleId) {
-    revalidate(["admin-article-detail", articleId]);
-  } else {
-    revalidate("admin-article-detail");
-  }
+function getArticleCachesKeys(articleId?: string): string[] {
+  return [getAdminArticles.key, articleId ? getAdminArticle.keyFor(articleId) : getAdminArticle.key];
 }
 
 export const approveAdminArticle = action(async (articleId: string) => {
   await apiClient<AdminArticleDetail>(`/admin/articles/${articleId}/approve`, {
     method: "POST",
   });
-  revalidateArticleCaches(articleId);
+  throw reload({ revalidate: getArticleCachesKeys(articleId) });
 }, "approve-admin-article");
 
 export const rejectAdminArticle = action(
@@ -29,7 +25,7 @@ export const rejectAdminArticle = action(
         body: JSON.stringify({ reason: input.reason }),
       },
     );
-    revalidateArticleCaches(input.articleId);
+    throw reload({ revalidate: getArticleCachesKeys(input.articleId) });
   },
   "reject-admin-article",
 );
@@ -43,7 +39,7 @@ export const setAdminArticleEditorsPick = action(
         body: JSON.stringify({ isEditorsPick: input.isEditorsPick }),
       },
     );
-    revalidateArticleCaches(input.articleId);
+    throw reload({ revalidate: getArticleCachesKeys(input.articleId) });
   },
   "set-admin-article-editors-pick",
 );

@@ -1,5 +1,6 @@
 "use action";
-import { action, revalidate } from "@solidjs/router";
+import { action, json } from "@solidjs/router";
+import { getSubscriptionPlans, getSubscriptionPlan } from "./subscription-plans.api";
 import { apiClient } from "../../api-client";
 import type {
   CreateSubscriptionPlanDto,
@@ -7,13 +8,8 @@ import type {
   UpdateSubscriptionPlanDto,
 } from "./subscription-plans.types";
 
-function revalidateSubscriptionPlans(id?: string) {
-  revalidate("subscription-plans-list");
-  if (id) {
-    revalidate(["subscription-plan-detail", id]);
-  } else {
-    revalidate("subscription-plan-detail");
-  }
+function getSubscriptionPlansKeys(id?: string): string[] {
+  return [getSubscriptionPlans.key, id ? getSubscriptionPlan.keyFor(id) : getSubscriptionPlan.key];
 }
 
 export const createSubscriptionPlan = action(async (data: CreateSubscriptionPlanDto) => {
@@ -21,8 +17,7 @@ export const createSubscriptionPlan = action(async (data: CreateSubscriptionPlan
     method: "POST",
     body: JSON.stringify(data),
   });
-  revalidateSubscriptionPlans();
-  return result;
+  return json(result, { revalidate: getSubscriptionPlansKeys() });
 }, "create-subscription-plan");
 
 export const updateSubscriptionPlan = action(
@@ -31,8 +26,7 @@ export const updateSubscriptionPlan = action(
       method: "PATCH",
       body: JSON.stringify(data),
     });
-    revalidateSubscriptionPlans(id);
-    return result;
+    return json(result, { revalidate: getSubscriptionPlansKeys(id) });
   },
   "update-subscription-plan",
 );
@@ -42,8 +36,7 @@ export const syncSubscriptionPlanToStripe = action(async (id: string) => {
     `/admin/subscription/plans/${id}/sync-stripe`,
     { method: "POST" },
   );
-  revalidateSubscriptionPlans(id);
-  return result;
+  return json(result, { revalidate: getSubscriptionPlansKeys(id) });
 }, "sync-subscription-plan-stripe");
 
 export const retireSubscriptionPlan = action(async (id: string) => {
@@ -51,6 +44,5 @@ export const retireSubscriptionPlan = action(async (id: string) => {
     `/admin/subscription/plans/${id}/retire`,
     { method: "PATCH" },
   );
-  revalidateSubscriptionPlans(id);
-  return result;
+  return json(result, { revalidate: getSubscriptionPlansKeys(id) });
 }, "retire-subscription-plan");

@@ -1,5 +1,6 @@
 "use action";
-import { action, revalidate } from "@solidjs/router";
+import { action, json } from "@solidjs/router";
+import { getSubscriptionCoupons, getSubscriptionCoupon } from "./subscription-coupons.api";
 import { apiClient } from "../../api-client";
 import type {
   CreateSubscriptionCouponDto,
@@ -7,13 +8,8 @@ import type {
   UpdateSubscriptionCouponDto,
 } from "./subscription-coupons.types";
 
-function revalidateSubscriptionCoupons(id?: string) {
-  revalidate("subscription-coupons-list");
-  if (id) {
-    revalidate(["subscription-coupon-detail", id]);
-  } else {
-    revalidate("subscription-coupon-detail");
-  }
+function getSubscriptionCouponsKeys(id?: string): string[] {
+  return [getSubscriptionCoupons.key, id ? getSubscriptionCoupon.keyFor(id) : getSubscriptionCoupon.key];
 }
 
 export const createSubscriptionCoupon = action(async (data: CreateSubscriptionCouponDto) => {
@@ -21,8 +17,7 @@ export const createSubscriptionCoupon = action(async (data: CreateSubscriptionCo
     method: "POST",
     body: JSON.stringify(data),
   });
-  revalidateSubscriptionCoupons();
-  return result;
+  return json(result, { revalidate: getSubscriptionCouponsKeys() });
 }, "create-subscription-coupon");
 
 export const updateSubscriptionCoupon = action(
@@ -31,8 +26,7 @@ export const updateSubscriptionCoupon = action(
       method: "PATCH",
       body: JSON.stringify(data),
     });
-    revalidateSubscriptionCoupons(id);
-    return result;
+    return json(result, { revalidate: getSubscriptionCouponsKeys(id) });
   },
   "update-subscription-coupon",
 );
@@ -42,6 +36,5 @@ export const deactivateSubscriptionCoupon = action(async (id: string) => {
     `/admin/subscription/coupons/${id}/deactivate`,
     { method: "PATCH" },
   );
-  revalidateSubscriptionCoupons(id);
-  return result;
+  return json(result, { revalidate: getSubscriptionCouponsKeys(id) });
 }, "deactivate-subscription-coupon");

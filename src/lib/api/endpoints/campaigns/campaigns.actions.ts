@@ -1,23 +1,19 @@
 "use action";
 
-import { action, revalidate } from "@solidjs/router";
+import { action, reload } from "@solidjs/router";
+import { getAdminCampaigns, getAdminCampaign } from "./campaigns.api";
 import { apiClient } from "../../api-client";
 import type { AdminCampaignDetail } from "./campaigns.types";
 
-function revalidateCampaignCaches(campaignId?: string) {
-  revalidate("admin-campaigns");
-  if (campaignId) {
-    revalidate(["admin-campaign-detail", campaignId]);
-  } else {
-    revalidate("admin-campaign-detail");
-  }
+function getCampaignCachesKeys(campaignId?: string): string[] {
+  return [getAdminCampaigns.key, campaignId ? getAdminCampaign.keyFor(campaignId) : getAdminCampaign.key];
 }
 
 export const approveAdminCampaign = action(async (campaignId: string) => {
   await apiClient<AdminCampaignDetail>(`/admin/campaigns/${campaignId}/approve`, {
     method: "POST",
   });
-  revalidateCampaignCaches(campaignId);
+  throw reload({ revalidate: getCampaignCachesKeys(campaignId) });
 }, "approve-admin-campaign");
 
 export const rejectAdminCampaign = action(
@@ -29,7 +25,7 @@ export const rejectAdminCampaign = action(
         body: JSON.stringify({ reason: input.reason }),
       },
     );
-    revalidateCampaignCaches(input.campaignId);
+    throw reload({ revalidate: getCampaignCachesKeys(input.campaignId) });
   },
   "reject-admin-campaign",
 );

@@ -1,30 +1,26 @@
 "use action";
 
-import { action, revalidate } from "@solidjs/router";
+import { action, reload } from "@solidjs/router";
+import { getAdminReviews, getAdminReview } from "./reviews.api";
 import { apiClient } from "../../api-client";
 import type { AdminReview } from "./reviews.types";
 
-function revalidateReviewCaches(reviewId?: string) {
-  revalidate("admin-reviews");
-  if (reviewId) {
-    revalidate(["admin-review-detail", reviewId]);
-  } else {
-    revalidate("admin-review-detail");
-  }
+function getReviewCachesKeys(reviewId?: string): string[] {
+  return [getAdminReviews.key, reviewId ? getAdminReview.keyFor(reviewId) : getAdminReview.key];
 }
 
 export const featureAdminReview = action(async (reviewId: string) => {
   await apiClient<AdminReview>(`/admin/reviews/${reviewId}/feature`, {
     method: "PATCH",
   });
-  revalidateReviewCaches(reviewId);
+  throw reload({ revalidate: getReviewCachesKeys(reviewId) });
 }, "feature-admin-review");
 
 export const unfeatureAdminReview = action(async (reviewId: string) => {
   await apiClient<AdminReview>(`/admin/reviews/${reviewId}/unfeature`, {
     method: "PATCH",
   });
-  revalidateReviewCaches(reviewId);
+  throw reload({ revalidate: getReviewCachesKeys(reviewId) });
 }, "unfeature-admin-review");
 
 export const removeAdminReview = action(
@@ -33,7 +29,7 @@ export const removeAdminReview = action(
       method: "PATCH",
       body: JSON.stringify({ reason: input.reason }),
     });
-    revalidateReviewCaches(input.reviewId);
+    throw reload({ revalidate: getReviewCachesKeys(input.reviewId) });
   },
   "remove-admin-review",
 );
@@ -42,7 +38,7 @@ export const restoreAdminReview = action(async (reviewId: string) => {
   await apiClient<AdminReview>(`/admin/reviews/${reviewId}/restore`, {
     method: "PATCH",
   });
-  revalidateReviewCaches(reviewId);
+  throw reload({ revalidate: getReviewCachesKeys(reviewId) });
 }, "restore-admin-review");
 
 export const updateAdminReviewReportStatus = action(
@@ -51,7 +47,7 @@ export const updateAdminReviewReportStatus = action(
       method: "PATCH",
       body: JSON.stringify({ status: input.status }),
     });
-    revalidateReviewCaches();
+    throw reload({ revalidate: getReviewCachesKeys() });
   },
   "update-admin-review-report-status",
 );

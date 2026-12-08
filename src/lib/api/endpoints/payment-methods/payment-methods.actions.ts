@@ -1,5 +1,6 @@
 "use action";
-import { action, revalidate } from "@solidjs/router";
+import { action, json } from "@solidjs/router";
+import { getPaymentMethods, getPaymentMethod } from "./payment-methods.api";
 import { apiClient } from "../../api-client";
 import type {
   CreatePaymentMethodDto,
@@ -7,13 +8,8 @@ import type {
   UpdatePaymentMethodDto,
 } from "./payment-methods.types";
 
-function revalidatePaymentMethods(id?: string) {
-  revalidate("payment-methods-list");
-  if (id) {
-    revalidate(["payment-method-detail", id]);
-  } else {
-    revalidate("payment-method-detail");
-  }
+function getPaymentMethodsKeys(id?: string): string[] {
+  return [getPaymentMethods.key, id ? getPaymentMethod.keyFor(id) : getPaymentMethod.key];
 }
 
 export const createPaymentMethod = action(async (data: CreatePaymentMethodDto) => {
@@ -21,8 +17,7 @@ export const createPaymentMethod = action(async (data: CreatePaymentMethodDto) =
     method: "POST",
     body: JSON.stringify(data),
   });
-  revalidatePaymentMethods();
-  return result;
+  return json(result, { revalidate: getPaymentMethodsKeys() });
 }, "create-payment-method");
 
 export const updatePaymentMethod = action(
@@ -31,8 +26,7 @@ export const updatePaymentMethod = action(
       method: "PATCH",
       body: JSON.stringify(data),
     });
-    revalidatePaymentMethods(id);
-    return result;
+    return json(result, { revalidate: getPaymentMethodsKeys(id) });
   },
   "update-payment-method",
 );
@@ -42,8 +36,7 @@ export const activatePaymentMethod = action(async (id: string) => {
     `/admin/payment-methods/${id}/activate`,
     { method: "PATCH" },
   );
-  revalidatePaymentMethods(id);
-  return result;
+  return json(result, { revalidate: getPaymentMethodsKeys(id) });
 }, "activate-payment-method");
 
 export const deactivatePaymentMethod = action(async (id: string) => {
@@ -51,6 +44,5 @@ export const deactivatePaymentMethod = action(async (id: string) => {
     `/admin/payment-methods/${id}/deactivate`,
     { method: "PATCH" },
   );
-  revalidatePaymentMethods(id);
-  return result;
+  return json(result, { revalidate: getPaymentMethodsKeys(id) });
 }, "deactivate-payment-method");

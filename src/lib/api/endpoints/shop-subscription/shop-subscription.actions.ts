@@ -1,14 +1,11 @@
 "use action";
-import { action, revalidate } from "@solidjs/router";
+import { action, json } from "@solidjs/router";
+import { getShopSubscription } from "./shop-subscription.api";
 import { apiClient } from "../../api-client";
 import type {
   AdminShopSubscription,
   ExtendShopSubscriptionDto,
 } from "./shop-subscription.types";
-
-function revalidateShopSubscription(shopId: string) {
-  revalidate(["shop-subscription", shopId]);
-}
 
 export const extendShopSubscription = action(
   async (shopId: string, data: ExtendShopSubscriptionDto) => {
@@ -19,8 +16,7 @@ export const extendShopSubscription = action(
         body: JSON.stringify(data),
       },
     );
-    revalidateShopSubscription(shopId);
-    return result;
+    return json(result, { revalidate: getShopSubscription.keyFor(shopId) });
   },
   "extend-shop-subscription",
 );
