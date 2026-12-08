@@ -5,11 +5,11 @@ import type {
   TagGroupListParams,
   TagGroupTranslation,
 } from "./tag-groups.types";
-import type { PaginatedResponse } from "../../types";
+import { normalizePaginated } from "../../pagination";
 
 /**
  * Fetch tag groups (supports pagination, search, and filtering).
- * Returns the raw data array from the paginated response.
+ * Returns rows and normalized pagination metadata.
  */
 export const getTagGroups = query(async (params?: TagGroupListParams) => {
   const searchParams = new URLSearchParams();
@@ -18,6 +18,9 @@ export const getTagGroups = query(async (params?: TagGroupListParams) => {
     if (params.isActive !== undefined)
       searchParams.set("isActive", params.isActive.toString());
     if (params.sortBy) searchParams.set("sortBy", params.sortBy);
+    if (params.sortOrder) searchParams.set("sortOrder", params.sortOrder);
+    if (params.id) searchParams.set("id", params.id);
+    if (params.name) searchParams.set("name", params.name);
     if (params.page) searchParams.set("page", params.page.toString());
     if (params.limit) searchParams.set("limit", params.limit.toString());
   }
@@ -25,10 +28,10 @@ export const getTagGroups = query(async (params?: TagGroupListParams) => {
   const qs = searchParams.toString();
   const url = qs ? `/admin/tag-groups?${qs}` : "/admin/tag-groups";
 
-  const result = await apiClient<PaginatedResponse<TagGroup>>(url, {
+  const result = await apiClient<unknown>(url, {
     unwrapData: false,
   });
-  return result.data as TagGroup[];
+  return normalizePaginated<TagGroup>(result);
 }, "tag-groups");
 
 /**

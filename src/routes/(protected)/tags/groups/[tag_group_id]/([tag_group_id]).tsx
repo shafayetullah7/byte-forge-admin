@@ -25,6 +25,7 @@ import {
 import { TranslationManager } from "~/components/taxonomy/TranslationManager";
 import { SafeErrorBoundary } from "~/components/errors";
 import { PageShell } from "~/components/layout/PageShell";
+import { Pagination } from "~/components/ui/Pagination";
 import { Button } from "~/components/ui/Button";
 
 // Route-local "Page Breakdown" Components
@@ -36,7 +37,7 @@ export const route: RouteDefinition = {
     preload: ({ params }) => {
         getTagGroupDetail(params.tag_group_id!);
         getTagGroupTranslations(params.tag_group_id!);
-        getTagsByGroup({ groupId: params.tag_group_id!, limit: 50 });
+        getTagsByGroup({ groupId: params.tag_group_id!, page: 1, limit: 50 });
     }
 };
 
@@ -61,8 +62,10 @@ function HubContent(props: { groupData: TagGroup; translations: TagGroupTranslat
     const [searchQuery, setSearchQuery] = createSignal("");
     const debouncedSearch = createDeferred(searchQuery, { timeoutMs: 300 });
 
+    const [page, setPage] = createSignal(1);
     const tagListData = createAsync(() => getTagsByGroup({
         groupId: params.tag_group_id!,
+        page: page(),
         limit: 50,
         search: debouncedSearch() || undefined
     }));
@@ -120,10 +123,7 @@ function HubContent(props: { groupData: TagGroup; translations: TagGroupTranslat
     const [deleteError, setDeleteError] = createSignal("");
     const handleDeleteGroup = async () => {
         setDeleteError("");
-        if ((tagListData()?.length || 0) > 0) {
-            setDeleteError("Cannot delete group: It still contains active tags.");
-            return;
-        }
+        // The backend checks all active tags, independently of the filtered page.
         try {
             await deleteGroupAction(params.tag_group_id!);
             navigate("/tags");
@@ -166,7 +166,7 @@ function HubContent(props: { groupData: TagGroup; translations: TagGroupTranslat
 
                     <Card class="p-6 border-red-100 bg-red-50/20 shadow-sm ring-1 ring-red-500/10">
                         <h2 class="text-xs font-bold text-red-700 uppercase tracking-widest mb-1.5">Danger Zone</h2>
-                        <p class="text-[10px] text-red-600/80 mb-4">Permanently remove this group and all associations.</p>
+                        <p class="text-[10px] text-red-600/80 mb-4">Delete this group if it has no active tags.</p>
                         <Show when={deleteError()}>
                             <div class="mb-4 p-3 rounded-xl bg-white border border-red-200 text-[10px] text-red-800 font-medium">
                                 {deleteError()}
@@ -183,9 +183,9 @@ function HubContent(props: { groupData: TagGroup; translations: TagGroupTranslat
                     <Suspense fallback={<Card class="h-96 animate-pulse bg-slate-50 border-slate-200"><div /></Card>}>
                         <TagLibraryManager
                             groupName={props.groupData.name || props.groupData.slug}
-                            tags={tagListData()}
+                            tags={tagListData()?.data}
                             searchQuery={searchQuery()}
-                            onSearchChange={setSearchQuery}
+                            onSearchChange={(value) => { setPage(1); setSearchQuery(value); }}
                             onAddTag={handleAddTag}
                             onUpdateTag={async (id, dto) => { await updateTagAction(id, dto); }}
                             onDeleteTag={async (tagId) => { await deleteTagAction(tagId); }}
@@ -193,6 +193,7 @@ function HubContent(props: { groupData: TagGroup; translations: TagGroupTranslat
                             onDeleteTagTranslation={async (tagId, locale) => { await deleteTagTranslationAction(tagId, locale); }}
                             isAdding={isAddingTag()}
                         />
+                        <Show when={tagListData()?.meta}>{meta => <Pagination meta={meta()} onPageChange={setPage} />}</Show>
                     </Suspense>
                 </div>
             </div>

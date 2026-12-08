@@ -1,5 +1,6 @@
-import { createSignal, For, Suspense, createDeferred } from "solid-js";
+import { createSignal, For, Suspense, createDeferred, Show } from "solid-js";
 import { useNavigate, createAsync, type RouteDefinition } from "@solidjs/router";
+import { Pagination } from "~/components/ui/Pagination";
 import { Button } from "~/components/ui/Button";
 import { TagMetricsPanel } from "~/components/taxonomy/TagMetricsPanel";
 import { TagGroupCard } from "~/components/taxonomy/TagGroupCard";
@@ -10,7 +11,7 @@ import { PageHeader } from "~/components/layout/PageHeader";
 import { PageShell } from "~/components/layout/PageShell";
 
 export const route: RouteDefinition = {
-    preload: () => getTagGroups(),
+    preload: () => getTagGroups({ page: 1, limit: 100 }),
 };
 
 export default function TagsPageIndex() {
@@ -20,14 +21,16 @@ export default function TagsPageIndex() {
     const debouncedSearch = createDeferred(searchQuery, { timeoutMs: 300 });
     const [activeFilter, setActiveFilter] = createSignal<'all' | 'active' | 'empty'>('all');
 
+    const [page, setPage] = createSignal(1);
     const tagGroups = createAsync(() => getTagGroups({
         search: debouncedSearch() || undefined,
         isActive: activeFilter() === 'active' ? 'true' : undefined,
+        page: page(),
         limit: 100
     }));
 
     const filteredGroups = () => {
-        const groups = tagGroups();
+        const groups = tagGroups()?.data;
         if (!groups) return [];
         if (activeFilter() === 'empty') {
             return groups.filter((g) => (g.tagCount || 0) === 0);
@@ -36,15 +39,15 @@ export default function TagsPageIndex() {
     };
 
     const metrics = () => {
-        const data = tagGroups();
+        const data = tagGroups()?.data;
         if (!data) return [];
-        const totalGroups = data.length;
+        const totalGroups = tagGroups()!.meta.total;
         const totalTags = data.reduce((acc: number, g) => acc + (g.tagCount || 0), 0);
 
         return [
-            { label: "Total Tag Groups", value: totalGroups.toString(), subValue: "Live from backend" },
-            { label: "Total Active Tags", value: totalTags.toString(), subValue: "Aggregated" },
-            { label: "Empty Groups", value: data.filter((g) => (g.tagCount || 0) === 0).length.toString(), subValue: "Needs attention" },
+            { label: "Total Tag Groups", value: totalGroups.toString(), subValue: "Matching groups" },
+            { label: "Active Tags on Page", value: totalTags.toString(), subValue: "Current page" },
+            { label: "Empty Groups on Page", value: data.filter((g) => (g.tagCount || 0) === 0).length.toString(), subValue: "Needs attention" },
         ];
     };
 
@@ -90,7 +93,7 @@ export default function TagsPageIndex() {
                         class="block w-full pl-10 pr-3 py-2.5 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-primary-green-500 focus:border-primary-green-500 outline-none transition-shadow"
                         placeholder="Search tag groups by name..."
                         value={searchQuery()}
-                        onInput={(e) => setSearchQuery(e.currentTarget.value)}
+                        onInput={(e) => { setPage(1); setSearchQuery(e.currentTarget.value); }}
                     />
                 </div>
 
@@ -98,23 +101,23 @@ export default function TagsPageIndex() {
                     <button
                         type="button"
                         class={`px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors ${activeFilter() === 'all' ? 'bg-slate-800 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
-                        onClick={() => setActiveFilter('all')}
+                        onClick={() => { setPage(1); setActiveFilter('all'); }}
                     >
                         All Groups
                     </button>
                     <button
                         type="button"
                         class={`px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors ${activeFilter() === 'active' ? 'bg-primary-green-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
-                        onClick={() => setActiveFilter('active')}
+                        onClick={() => { setPage(1); setActiveFilter('active'); }}
                     >
                         Active Only
                     </button>
                     <button
                         type="button"
                         class={`px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors ${activeFilter() === 'empty' ? 'bg-amber-500 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-amber-100/50 hover:text-amber-700'}`}
-                        onClick={() => setActiveFilter('empty')}
+                        onClick={() => { setPage(1); setActiveFilter('empty'); }}
                     >
-                        Empty Groups
+                        Empty on Page
                     </button>
                 </div>
             </div>
@@ -134,7 +137,7 @@ export default function TagsPageIndex() {
                             <div class="col-span-full py-16 text-center border-2 border-dashed border-slate-200 rounded-2xl bg-slate-50 flex flex-col items-center justify-center">
                                 <h3 class="text-sm font-bold text-slate-400 mb-1">No tag groups found</h3>
                                 <p class="text-xs text-slate-400 mb-4">Try changing your search or filter criteria.</p>
-                                <Button variant="outline" onClick={() => { setSearchQuery(""); setActiveFilter('all'); }}>Clear Filters</Button>
+                                <Button variant="outline" onClick={() => { setPage(1); setSearchQuery(""); setActiveFilter('all'); }}>Clear Filters</Button>
                             </div>
                         }>
                             {(group: TagGroup) => (
@@ -149,6 +152,7 @@ export default function TagsPageIndex() {
                             )}
                         </For>
                     </div>
+                    <Show when={tagGroups()?.meta}>{meta => <Pagination meta={meta()} onPageChange={setPage} />}</Show>
                 </Suspense>
             </SafeErrorBoundary>
 

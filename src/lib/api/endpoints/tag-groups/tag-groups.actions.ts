@@ -63,8 +63,7 @@ export const upsertTagGroupTranslation = action(
         body: JSON.stringify(data),
       }
     );
-    revalidate("tag-group-detail");
-    revalidate("tag-groups");
+    revalidate(["tag-group-detail", "tag-groups", "tag-group-translations"]);
     return result;
   },
   "upsert-tag-group-translation"
@@ -81,8 +80,7 @@ export const deleteTagGroupTranslation = action(
         method: "DELETE",
       }
     );
-    revalidate("tag-group-detail");
-    revalidate("tag-groups");
+    revalidate(["tag-group-detail", "tag-groups", "tag-group-translations"]);
     return result;
   },
   "delete-tag-group-translation"

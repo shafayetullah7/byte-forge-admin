@@ -8,7 +8,8 @@ export interface TagGroupListParams {
   id?: string;
   name?: string;
   isActive?: 'true' | 'false';
-  sortBy?: 'createdAt' | 'updatedAt' | 'name';
+  sortBy?: 'createdAt' | 'updatedAt';
+  sortOrder?: 'asc' | 'desc';
   page?: number;
   limit?: number;
 }

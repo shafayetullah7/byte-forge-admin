@@ -20,8 +20,7 @@ export const createTag = action(async (groupId: string, data: CreateTagDto) => {
     method: "POST",
     body: JSON.stringify(data),
   });
-  revalidate("tag-groups");
-  revalidate(["tag-group-detail", groupId]);
+  revalidate(["tag-groups", "tag-group-detail", "tags-by-group"]);
   return result;
 }, "create-tag");
 
@@ -35,10 +34,7 @@ export const updateTag = action(
       method: "PATCH",
       body: JSON.stringify(data),
     });
-    revalidate("tag-groups");
-    if (groupId) {
-      revalidate(["tag-group-detail", groupId]);
-    }
+    revalidate(["tag-groups", "tag-group-detail", "tags-by-group"]);
     return result;
   },
   "update-tag"
@@ -52,8 +48,7 @@ export const deleteTag = action(async (id: string) => {
   const result = await apiClient<void>(`/admin/tags/${id}`, {
     method: "DELETE",
   });
-  revalidate("tag-groups");
-  revalidate("tag-group-detail");
+  revalidate(["tag-groups", "tag-group-detail", "tags-by-group"]);
   return result;
 }, "delete-tag");
 
@@ -72,8 +67,7 @@ export const upsertTagTranslation = action(
       }
     );
     // Revalidate tag groups since translations affect display
-    revalidate("tag-groups");
-    revalidate("tags-by-group");
+    revalidate(["tag-groups", "tag-group-detail", "tags-by-group"]);
     return result;
   },
   "upsert-tag-translation"
@@ -90,8 +84,7 @@ export const deleteTagTranslation = action(
         method: "DELETE",
       }
     );
-    revalidate("tag-groups");
-    revalidate("tags-by-group");
+    revalidate(["tag-groups", "tag-group-detail", "tags-by-group"]);
     return result;
   },
   "delete-tag-translation"

@@ -60,23 +60,6 @@ function flattenForPreview(
   parentRef = "items",
 ): FlatCategory[] {
   const flat: FlatCategory[] = [];
-  const hasNestedChildren = items.some((item) => (item.children?.length ?? 0) > 0);
-  const hasExplicitParentSlugs = items.some(
-    (item) => item.parentSlug !== undefined && item.parentSlug !== null,
-  );
-
-  if (!hasNestedChildren && hasExplicitParentSlugs) {
-    return items.map((item, index) => ({
-      ref: `items[${index}]`,
-      slug: item.slug,
-      parentSlug: item.parentSlug ?? null,
-      depth: 0,
-      nameEn: item.translations.en.name,
-      nameBn: item.translations.bn?.name?.trim() || "—",
-      isActive: item.isActive ?? false,
-    }));
-  }
-
   items.forEach((item, index) => {
     const ref =
       parentRef === "items" ? `items[${index}]` : `${parentRef}.children[${index}]`;
@@ -101,24 +84,38 @@ function flattenForPreview(
   return flat;
 }
 
-function assignDepths(nodes: FlatCategory[]): FlatCategory[] {
-  const bySlug = new Map(nodes.map((node) => [node.slug, node]));
-  const depthBySlug = new Map<string, number>();
+function assignDepths(nodes: FlatCategory[]): Array<FlatCategory & { cyclic: boolean }> {
+  const bySlug = new Map(nodes.map(node => [node.slug, node]));
+  const depths = new Map<string, number | null>();
 
-  const resolveDepth = (node: FlatCategory): number => {
-    const cached = depthBySlug.get(node.slug);
-    if (cached !== undefined) return cached;
-    if (!node.parentSlug) {
-      depthBySlug.set(node.slug, 0);
-      return 0;
+  for (const node of nodes) {
+    const path: FlatCategory[] = [];
+    const seen = new Set<string>();
+    let current: FlatCategory | undefined = node;
+    let depth: number | null = -1;
+    while (current) {
+      if (depths.has(current.slug)) {
+        depth = depths.get(current.slug)!;
+        break;
+      }
+      if (seen.has(current.slug)) {
+        depth = null;
+        break;
+      }
+      seen.add(current.slug);
+      path.push(current);
+      current = current.parentSlug ? bySlug.get(current.parentSlug) : undefined;
     }
-    const parent = bySlug.get(node.parentSlug);
-    const depth = parent ? resolveDepth(parent) + 1 : 0;
-    depthBySlug.set(node.slug, depth);
-    return depth;
-  };
-
-  return nodes.map((node) => ({ ...node, depth: resolveDepth(node) }));
+    for (const item of path.reverse()) {
+      if (depth !== null) depth += 1;
+      depths.set(item.slug, depth);
+    }
+  }
+  return nodes.map(node => ({
+    ...node,
+    depth: depths.get(node.slug) ?? 0,
+    cyclic: depths.get(node.slug) === null,
+  }));
 }
 
 export function parseCategoryImportJson(raw: string): {
@@ -152,6 +149,7 @@ export function buildPreviewRows(items: BulkImportCategoryInput[]): PreviewCateg
     const errors: string[] = [];
     if (!node.nameEn.trim()) errors.push("English name is required");
     if ((slugCounts.get(node.slug) ?? 0) > 1) errors.push("Duplicate slug in this import");
+    if (node.cyclic) errors.push("Circular category parent reference");
     if (node.depth > 2) errors.push("Exceeds maximum depth of 3 levels");
 
     let warningMessage: string | undefined;

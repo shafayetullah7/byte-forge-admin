@@ -1,12 +1,12 @@
 import { query } from "@solidjs/router";
 import { apiClient } from "../../api-client";
 import type { Tag, TagListParams, TagTranslation } from "./tags.types";
-import type { PaginatedResponse } from "../../types";
+import { normalizePaginated } from "../../pagination";
 
 // ─── Tags ────────────────────────────────────────────────────────────────────
 
 /**
- * Fetch all tags within a specific tag group, scoped by groupId.
+ * Fetch a page of tags within a specific tag group, scoped by groupId.
  * Endpoint: GET /admin/tag-groups/:groupId/tags
  */
 export const getTagsByGroup = query(async (params: TagListParams) => {
@@ -15,6 +15,9 @@ export const getTagsByGroup = query(async (params: TagListParams) => {
   if (params.isActive !== undefined)
     searchParams.set("isActive", params.isActive.toString());
   if (params.sortBy) searchParams.set("sortBy", params.sortBy);
+    if (params.sortOrder) searchParams.set("sortOrder", params.sortOrder);
+    if (params.id) searchParams.set("id", params.id);
+    if (params.name) searchParams.set("name", params.name);
   if (params.page) searchParams.set("page", params.page.toString());
   if (params.limit) searchParams.set("limit", params.limit.toString());
 
@@ -23,10 +26,10 @@ export const getTagsByGroup = query(async (params: TagListParams) => {
     ? `/admin/tag-groups/${params.groupId}/tags?${qs}`
     : `/admin/tag-groups/${params.groupId}/tags`;
 
-  const result = await apiClient<PaginatedResponse<Tag>>(url, {
+  const result = await apiClient<unknown>(url, {
     unwrapData: false,
   });
-  return (result.data as Tag[]) || [];
+  return normalizePaginated<Tag>(result);
 }, "tags-by-group");
 
 /**

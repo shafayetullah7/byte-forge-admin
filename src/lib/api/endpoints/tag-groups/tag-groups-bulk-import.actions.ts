@@ -17,7 +17,7 @@ export const bulkImportTagGroups = action(
       },
     );
     if (!payload.options.dryRun) {
-      revalidate("tag-groups");
+      revalidate(["tag-groups", "tag-group-detail", "tag-group-translations", "tags-by-group"]);
     }
     return result;
   },
