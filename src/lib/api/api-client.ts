@@ -1,6 +1,6 @@
 import { ApiError } from "./types";
 import { createRefreshCoordinator, classifyRefresh, refreshAcrossTabs } from "./refresh-coordinator";
-import { getCookieValue, mergeAdminCookies } from "./auth-cookies";
+import { getCookieValue, mergeAdminCookies, canAttemptRefresh } from "./auth-cookies";
 import type { getRequestEvent } from "solid-js/web";
 
 export interface FetchOptions extends RequestInit {
@@ -95,7 +95,7 @@ export async function fetcher<T>(endpoint: string, options: FetchOptions = {}): 
   try {
     let response = await makeRequest(headers);
     const isAuthRoute = /^\/?admin\/auth\/(login|register|refresh)(\/|$)/.test(endpoint);
-    if (response.status === 401 && strict && !isAuthRoute) {
+    if (canAttemptRefresh(response.status, strict, isAuthRoute, csrf(headers))) {
       const snapshot = headers.get("cookie");
       const refresh = async () => {
         const refreshHeaders = new Headers();

@@ -32,3 +32,8 @@ export function mergeAdminCookies(cookieHeader: string | null, setCookies: strin
 export function isUnauthorized(error: unknown): boolean {
   return typeof error === "object" && error !== null && "status" in error && error.status === 401;
 }
+
+/** A signed-out browser has no CSRF cookie. Preserve the original 401. */
+export function canAttemptRefresh(status: number, strict: boolean, isAuthRoute: boolean, xsrf: string | undefined): boolean {
+  return status === 401 && strict && !isAuthRoute && Boolean(xsrf);
+}
