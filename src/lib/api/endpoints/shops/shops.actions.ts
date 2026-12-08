@@ -1,19 +1,16 @@
 "use action";
 
-import { action, revalidate } from "@solidjs/router";
+import { action, reload } from "@solidjs/router";
+import { getShops, getShopDetail, getShopStats, getShopVerification } from "./shops.api";
 import { apiClient } from "../../api-client";
 
-function revalidateShopCaches() {
-  revalidate("shop-verification");
-  revalidate("shop-detail");
-  revalidate("shops-list");
-  revalidate("shop-stats");
-  revalidate("shop-history");
+function shopCacheKeys(id: string) {
+  return [getShops.key, getShopStats.key, getShopDetail.keyFor(id), getShopVerification.keyFor(id)];
 }
 
 export const approveShop = action(async (id: string): Promise<void> => {
   await apiClient(`/admin/shops/${id}/approve`, { method: "POST" });
-  revalidateShopCaches();
+  throw reload({ revalidate: shopCacheKeys(id) });
 }, "approve-shop");
 
 export const rejectShop = action(
@@ -29,7 +26,7 @@ export const rejectShop = action(
         adminNotes: input.adminNotes,
       }),
     });
-    revalidateShopCaches();
+    throw reload({ revalidate: shopCacheKeys(input.id) });
   },
   "reject-shop",
 );
@@ -40,7 +37,7 @@ export const suspendShop = action(
       method: "POST",
       body: JSON.stringify({ reason: input.reason }),
     });
-    revalidateShopCaches();
+    throw reload({ revalidate: shopCacheKeys(input.id) });
   },
   "suspend-shop",
 );
@@ -51,12 +48,12 @@ export const deactivateShop = action(
       method: "POST",
       body: JSON.stringify({ reason: input.reason }),
     });
-    revalidateShopCaches();
+    throw reload({ revalidate: shopCacheKeys(input.id) });
   },
   "deactivate-shop",
 );
 
 export const reactivateShop = action(async (id: string): Promise<void> => {
   await apiClient(`/admin/shops/${id}/reactivate`, { method: "POST" });
-  revalidateShopCaches();
+  throw reload({ revalidate: shopCacheKeys(id) });
 }, "reactivate-shop");

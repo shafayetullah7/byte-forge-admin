@@ -1,5 +1,6 @@
 "use action";
-import { action, revalidate } from "@solidjs/router";
+import { action, json } from "@solidjs/router";
+import { getCategories, getCategoryTree, getCategoryDetail, getCategoryAncestors, getCategoryTranslations } from "./categories.api";
 import { apiClient } from "../../api-client";
 import type {
   Category,
@@ -16,9 +17,7 @@ export const createCategory = action(async (data: CreateCategoryDto) => {
     method: "POST",
     body: JSON.stringify(data),
   });
-  revalidate("category-tree");
-  revalidate("category-detail");
-  return result;
+  return json(result, { revalidate: [getCategories.key, getCategoryTree.key, getCategoryDetail.key, getCategoryAncestors.key, getCategoryTranslations.key] });
 }, "create-category");
 
 /**
@@ -30,9 +29,7 @@ export const updateCategory = action(
       method: "PATCH",
       body: JSON.stringify(data),
     });
-    revalidate("category-tree");
-    revalidate("category-detail");
-    return result;
+    return json(result, { revalidate: [getCategories.key, getCategoryTree.key, getCategoryDetail.key, getCategoryAncestors.key, getCategoryTranslations.key] });
   },
   "update-category"
 );
@@ -44,8 +41,7 @@ export const deleteCategory = action(async (id: string) => {
   const result = await apiClient<null>(`/admin/categories/${id}`, {
     method: "DELETE",
   });
-  revalidate("category-tree");
-  return result;
+  return json(result, { revalidate: [getCategories.key, getCategoryTree.key, getCategoryDetail.key, getCategoryAncestors.key, getCategoryTranslations.key] });
 }, "delete-category");
 
 /**
@@ -60,10 +56,7 @@ export const upsertCategoryTranslation = action(
         body: JSON.stringify(data),
       }
     );
-    revalidate("category-translations");
-    revalidate("category-detail");
-    revalidate("category-tree");
-    return result;
+    return json(result, { revalidate: [getCategories.key, getCategoryTree.key, getCategoryDetail.key, getCategoryAncestors.key, getCategoryTranslations.key] });
   },
   "upsert-category-translation"
 );
@@ -79,10 +72,7 @@ export const deleteCategoryTranslation = action(
         method: "DELETE",
       }
     );
-    revalidate("category-translations");
-    revalidate("category-detail");
-    revalidate("category-tree");
-    return result;
+    return json(result, { revalidate: [getCategories.key, getCategoryTree.key, getCategoryDetail.key, getCategoryAncestors.key, getCategoryTranslations.key] });
   },
   "delete-category-translation"
 );

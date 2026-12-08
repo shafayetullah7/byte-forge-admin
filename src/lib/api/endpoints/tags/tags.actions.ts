@@ -1,5 +1,7 @@
 "use action";
-import { action, revalidate } from "@solidjs/router";
+import { action, json } from "@solidjs/router";
+import { getTagGroups, getTagGroupDetail } from "../tag-groups/tag-groups.api";
+import { getTagsByGroup } from "./tags.api";
 import { apiClient } from "../../api-client";
 import type {
   Tag,
@@ -20,8 +22,7 @@ export const createTag = action(async (groupId: string, data: CreateTagDto) => {
     method: "POST",
     body: JSON.stringify(data),
   });
-  revalidate(["tag-groups", "tag-group-detail", "tags-by-group"]);
-  return result;
+  return json(result, { revalidate: [getTagGroups.key, getTagGroupDetail.key, getTagsByGroup.key] });
 }, "create-tag");
 
 /**
@@ -34,8 +35,7 @@ export const updateTag = action(
       method: "PATCH",
       body: JSON.stringify(data),
     });
-    revalidate(["tag-groups", "tag-group-detail", "tags-by-group"]);
-    return result;
+    return json(result, { revalidate: [getTagGroups.key, getTagGroupDetail.key, getTagsByGroup.key] });
   },
   "update-tag"
 );
@@ -48,8 +48,7 @@ export const deleteTag = action(async (id: string) => {
   const result = await apiClient<void>(`/admin/tags/${id}`, {
     method: "DELETE",
   });
-  revalidate(["tag-groups", "tag-group-detail", "tags-by-group"]);
-  return result;
+  return json(result, { revalidate: [getTagGroups.key, getTagGroupDetail.key, getTagsByGroup.key] });
 }, "delete-tag");
 
 // ─── Tag Translations ─────────────────────────────────────────────────────────
@@ -66,9 +65,7 @@ export const upsertTagTranslation = action(
         body: JSON.stringify(data),
       }
     );
-    // Revalidate tag groups since translations affect display
-    revalidate(["tag-groups", "tag-group-detail", "tags-by-group"]);
-    return result;
+    return json(result, { revalidate: [getTagGroups.key, getTagGroupDetail.key, getTagsByGroup.key] });
   },
   "upsert-tag-translation"
 );
@@ -84,8 +81,7 @@ export const deleteTagTranslation = action(
         method: "DELETE",
       }
     );
-    revalidate(["tag-groups", "tag-group-detail", "tags-by-group"]);
-    return result;
+    return json(result, { revalidate: [getTagGroups.key, getTagGroupDetail.key, getTagsByGroup.key] });
   },
   "delete-tag-translation"
 );

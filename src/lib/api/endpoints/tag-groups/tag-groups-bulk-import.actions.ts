@@ -1,6 +1,8 @@
 "use action";
 
-import { action, revalidate } from "@solidjs/router";
+import { action, json } from "@solidjs/router";
+import { getTagGroups, getTagGroupDetail, getTagGroupTranslations } from "./tag-groups.api";
+import { getTagsByGroup } from "../tags/tags.api";
 import { apiClient } from "../../api-client";
 import type {
   BulkImportTagGroupsPayload,
@@ -16,10 +18,7 @@ export const bulkImportTagGroups = action(
         body: JSON.stringify(payload),
       },
     );
-    if (!payload.options.dryRun) {
-      revalidate(["tag-groups", "tag-group-detail", "tag-group-translations", "tags-by-group"]);
-    }
-    return result;
+    return json(result, { revalidate: payload.options.dryRun ? [] : [getTagGroups.key, getTagGroupDetail.key, getTagGroupTranslations.key, getTagsByGroup.key] });
   },
   "bulk-import-tag-groups",
 );

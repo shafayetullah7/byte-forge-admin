@@ -6,4 +6,4 @@ Article, campaign, review, product, payment method, subscription plan/coupon and
 
 Reference: https://v1.solidjs.com/solid-router/reference/data-apis/revalidate and https://v1.solidjs.com/solid-router/concepts/actions
 
-This is a scoped first pass; taxonomy and shop cache dependencies, route preloads, reactive props and browser navigation regression remain to be reviewed. The real browser request-count improvement has not been measured.
+Taxonomy and shop mutations now use action response revalidation as well. Taxonomy intentionally invalidates all related list/detail/ancestor/translation variants where hierarchy, reparenting or bulk writes can affect several records; dry runs invalidate none. Shop actions target the affected shop, verification, list and aggregate statistics. Route preloads, reactive props and browser navigation regression remain to be reviewed. The real browser request-count improvement has not been measured.

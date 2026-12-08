@@ -1,6 +1,7 @@
 "use action";
 
-import { action, revalidate } from "@solidjs/router";
+import { action, json } from "@solidjs/router";
+import { getCategories, getCategoryTree, getCategoryDetail, getCategoryAncestors, getCategoryTranslations } from "./categories.api";
 import { apiClient } from "../../api-client";
 import type {
   BulkImportCategoriesPayload,
@@ -16,10 +17,7 @@ export const bulkImportCategories = action(
         body: JSON.stringify(payload),
       },
     );
-    if (!payload.options.dryRun) {
-      revalidate("category-tree");
-    }
-    return result;
+    return json(result, { revalidate: payload.options.dryRun ? [] : [getCategories.key, getCategoryTree.key, getCategoryDetail.key, getCategoryAncestors.key, getCategoryTranslations.key] });
   },
   "bulk-import-categories",
 );
