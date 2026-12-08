@@ -7,3 +7,5 @@ The protected frontend layout and its user menu share the same required-session 
 The SolidStart v1 middleware sets Cache-Control: private, no-store on dynamic requests. This is HTTP caching policy, not a replacement for backend authorization or a claim that router in-memory state has been cleared.
 
 Verification: CI typecheck and build, existing authentication regressions, and direct document smoke testing against a local fixture. Live browser testing, cross-tab logout/cache isolation, endpoint-wide authorization matrix and infrastructure-specific reverse proxy policy remain separate gates.
+
+The built-server fixture also exercises concurrent distinct admin identities and private tag-group responses, subsequent rejection of a formerly valid fixture session, and a 503 session-service outage. This does not establish browser in-memory cache isolation or execute a live logout.
