@@ -60,6 +60,6 @@ export function parseOptionalMaxRedemptions(value: string): number | null | unde
   const trimmed = value.trim();
   if (!trimmed) return null;
   const parsed = Number(trimmed);
-  if (!Number.isInteger(parsed) || parsed <= 0) return undefined;
+  if (!Number.isInteger(parsed) || parsed <= 0 || parsed > 2147483647) return undefined;
   return parsed;
 }

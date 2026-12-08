@@ -25,5 +25,8 @@ export function validatePriceBdt(value: string): string | null {
   if (!PRICE_BDT_PATTERN.test(trimmed)) {
     return "Enter a valid amount (e.g. 999 or 999.50)";
   }
+  const [whole, fraction = ""] = trimmed.split(".");
+  const minor = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"));
+  if (minor > 999999999999n) return "Price must not exceed 9,999,999,999.99 BDT";
   return null;
 }

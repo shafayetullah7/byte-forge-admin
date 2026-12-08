@@ -38,9 +38,11 @@ export function useImageUpload(
   const [isDeleting, setIsDeleting] = createSignal(false);
   const [preview, setPreview] = createSignal<string | null>(null);
   const [mediaId, setMediaId] = createSignal<string | null>(null);
+  let persistedMediaId: string | null = null;
   const [uploadError, setUploadError] = createSignal<string | null>(null);
 
   const upload = async (file: File) => {
+    if (isUploading() || isDeleting()) return;
     if (!allowedTypes.includes(file.type)) {
       const error = new Error(
         `Only ${allowedTypes.map((t) => t.split("/")[1]?.toUpperCase()).join(", ")} images are allowed`,
@@ -70,7 +72,7 @@ export function useImageUpload(
       setPreview(response.url);
       onSuccess?.(response.id, response.url);
 
-      if (oldMediaId && oldMediaId !== response.id) {
+      if (oldMediaId && oldMediaId !== persistedMediaId && oldMediaId !== response.id) {
         deleteAdminMedia(oldMediaId).catch(() => {});
       }
     } catch (error: unknown) {
@@ -88,8 +90,14 @@ export function useImageUpload(
   };
 
   const deleteMedia = async () => {
+    if (isUploading() || isDeleting()) return;
     const currentMediaId = mediaId();
     if (!currentMediaId) return;
+    if (currentMediaId === persistedMediaId) {
+      setMediaId(null);
+      setPreview(null);
+      return;
+    }
 
     setIsDeleting(true);
     setUploadError(null);
@@ -113,6 +121,7 @@ export function useImageUpload(
   };
 
   const setExisting = (id: string | null, previewUrl: string | null) => {
+    persistedMediaId = id;
     setMediaId(id);
     setPreview(previewUrl);
   };

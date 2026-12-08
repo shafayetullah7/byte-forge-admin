@@ -46,13 +46,15 @@ export default function CreatePaymentMethodPage() {
     const next: Record<string, string> = {};
     if (!key()) next.key = "Select a payment method key";
     if (!displayName().trim()) next.displayName = "Display name is required";
+    else if (displayName().trim().length > 255) next.displayName = "Display name must be 255 characters or fewer";
+    if (description().trim().length > 2000) next.description = "Description must be 2000 characters or fewer";
     setErrors(next);
     return Object.keys(next).length === 0;
   };
 
   const handleSubmit = async (e: Event) => {
     e.preventDefault();
-    if (!validate()) return;
+    if (submitting() || logoUpload.isUploading() || logoUpload.isDeleting() || !validate()) return;
 
     setSubmitting(true);
     setSubmitError(null);
@@ -143,6 +145,7 @@ export default function CreatePaymentMethodPage() {
               error={logoUpload.uploadError()}
               onFileSelect={logoUpload.upload}
               onDelete={logoUpload.deleteMedia}
+              disabled={submitting()}
               maxSizeMB={3}
             />
 
@@ -153,6 +156,7 @@ export default function CreatePaymentMethodPage() {
               <textarea
                 class="block w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm focus:border-primary-green-500 focus:outline-none focus:ring-2 focus:ring-primary-green-500/20 min-h-[80px] resize-y"
                 placeholder="Short description for admins..."
+                maxLength={2000}
                 value={description()}
                 onInput={(e) => setDescription(e.currentTarget.value)}
               />
@@ -180,7 +184,7 @@ export default function CreatePaymentMethodPage() {
             <Button type="button" variant="outline" onClick={() => navigate("/payment-methods")}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary" isLoading={submitting()} disabled={availableKeys().length === 0}>
+            <Button type="submit" variant="primary" isLoading={submitting()} disabled={availableKeys().length === 0 || logoUpload.isUploading() || logoUpload.isDeleting()}>
               Create Method
             </Button>
           </div>

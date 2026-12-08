@@ -25,13 +25,17 @@ export function validateCouponForm(input: CouponFormInput): {
   }
 
   const duration = Number(input.durationValue);
-  if (!Number.isInteger(duration) || duration <= 0) {
-    errors.durationValue = "Length must be a positive whole number (e.g. 3 for three months)";
+  if (!Number.isInteger(duration) || duration <= 0 || duration > 2147483647) {
+    errors.durationValue = "Length must be a positive whole number up to 2147483647";
+  }
+
+  if (input.durationUnit !== "DAY" && input.durationUnit !== "MONTH") {
+    errors.durationUnit = "Choose days or months";
   }
 
   const max = parseOptionalMaxRedemptions(input.maxRedemptions);
   if (max === undefined) {
-    errors.maxRedemptions = "Max redemptions must be a positive whole number or empty for unlimited";
+    errors.maxRedemptions = "Max redemptions must be a positive whole number up to 2147483647 or empty for unlimited";
   }
 
   const validFromIso = datetimeLocalToIso(input.validFrom);

@@ -87,10 +87,12 @@ export default function PaymentMethodDetailPage() {
   const handleSave = async (e: Event) => {
     e.preventDefault();
     const data = method();
-    if (!data) return;
+    if (!data || saving() || logoUpload.isUploading() || logoUpload.isDeleting()) return;
 
     const next: Record<string, string> = {};
     if (!displayName().trim()) next.displayName = "Display name is required";
+    else if (displayName().trim().length > 255) next.displayName = "Display name must be 255 characters or fewer";
+    if (description().trim().length > 2000) next.description = "Description must be 2000 characters or fewer";
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
@@ -112,6 +114,7 @@ export default function PaymentMethodDetailPage() {
 
       await updateAction(data.id, payload);
       setInitialLogoId(logoUpload.mediaId());
+      logoUpload.setExisting(logoUpload.mediaId(), logoUpload.preview());
       showToast("Payment method updated");
     } catch (err: unknown) {
       const message =

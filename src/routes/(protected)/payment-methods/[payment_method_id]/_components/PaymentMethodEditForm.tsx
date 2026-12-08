@@ -44,6 +44,7 @@ export function PaymentMethodEditForm(props: PaymentMethodEditFormProps) {
           error={props.logoUpload.uploadError()}
           onFileSelect={props.logoUpload.upload}
           onDelete={props.onLogoRemove}
+          disabled={props.saving}
           maxSizeMB={3}
         />
         <div class="space-y-2">
@@ -52,6 +53,7 @@ export function PaymentMethodEditForm(props: PaymentMethodEditFormProps) {
           </label>
           <textarea
             class="block w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm focus:border-primary-green-500 focus:outline-none focus:ring-2 focus:ring-primary-green-500/20 min-h-[80px] resize-y"
+            maxLength={2000}
             value={props.description}
             onInput={(e) => props.onDescriptionChange(e.currentTarget.value)}
           />
@@ -64,7 +66,7 @@ export function PaymentMethodEditForm(props: PaymentMethodEditFormProps) {
           <Button type="button" variant="outline" onClick={props.onBack}>
             Back
           </Button>
-          <Button type="submit" variant="primary" isLoading={props.saving}>
+          <Button type="submit" variant="primary" isLoading={props.saving} disabled={props.logoUpload.isUploading() || props.logoUpload.isDeleting()}>
             Save Changes
           </Button>
         </div>

@@ -1,4 +1,4 @@
-import { Component, Show, createEffect, createSignal, type Accessor } from "solid-js";
+import { Component, Show, type Accessor } from "solid-js";
 
 export interface ImageUploadProps {
   preview?: string | null;
@@ -16,37 +16,20 @@ export interface ImageUploadProps {
 
 export const ImageUpload: Component<ImageUploadProps> = (props) => {
   let fileInputRef: HTMLInputElement | undefined;
-  const [localPreview, setLocalPreview] = createSignal<string | null>(null);
-
-  const previewUrl = () => props.preview ?? localPreview();
-  const hasFile = () => !!(props.preview || localPreview());
-
-  createEffect(() => {
-    if (props.preview) {
-      setLocalPreview(null);
-    }
-  });
+  const busy = () => props.disabled || props.isUploading() || (props.isDeleting?.() ?? false);
+  const previewUrl = () => props.preview;
+  const hasFile = () => Boolean(props.preview);
 
   const handleChange = (e: Event & { currentTarget: HTMLInputElement }) => {
     const file = e.currentTarget.files?.[0];
     if (!file) return;
 
-    if (props.maxSizeMB && file.size > props.maxSizeMB * 1024 * 1024) {
-      if (fileInputRef) fileInputRef.value = "";
-      return;
-    }
-
-    if (!props.preview) {
-      setLocalPreview(URL.createObjectURL(file));
-    }
-
-    props.onFileSelect(file);
+    if (!busy()) props.onFileSelect(file);
     if (fileInputRef) fileInputRef.value = "";
   };
 
   const handleDelete = (e: MouseEvent) => {
     e.stopPropagation();
-    setLocalPreview(null);
     if (fileInputRef) fileInputRef.value = "";
     props.onDelete?.();
   };
@@ -61,18 +44,18 @@ export const ImageUpload: Component<ImageUploadProps> = (props) => {
 
       <div
         class={`relative rounded-xl border-2 border-dashed transition-colors ${
-          props.disabled
+          busy()
             ? "border-slate-200 bg-slate-50 cursor-not-allowed"
             : "border-slate-200 bg-white hover:border-primary-green-300 cursor-pointer"
         }`}
-        onClick={() => !props.disabled && fileInputRef?.click()}
+        onClick={() => !busy() && fileInputRef?.click()}
       >
         <input
           ref={fileInputRef}
           type="file"
           class="hidden"
           accept={props.accept ?? "image/jpeg,image/png,image/webp,image/gif"}
-          disabled={props.disabled}
+          disabled={busy()}
           onChange={handleChange}
         />
 
@@ -112,7 +95,7 @@ export const ImageUpload: Component<ImageUploadProps> = (props) => {
               <button
                 type="button"
                 class="px-3 py-1.5 text-xs font-semibold text-red-600 border border-red-200 rounded-lg hover:bg-red-50 disabled:opacity-50"
-                disabled={(props.isDeleting?.() ?? false) || props.isUploading()}
+                disabled={busy()}
                 onClick={handleDelete}
               >
                 {(props.isDeleting?.() ?? false) ? "Removing…" : "Remove"}
