@@ -41,7 +41,7 @@ export const updateCategory = action(
  * Delete a category.
  */
 export const deleteCategory = action(async (id: string) => {
-  const result = await apiClient<Category>(`/admin/categories/${id}`, {
+  const result = await apiClient<null>(`/admin/categories/${id}`, {
     method: "DELETE",
   });
   revalidate("category-tree");

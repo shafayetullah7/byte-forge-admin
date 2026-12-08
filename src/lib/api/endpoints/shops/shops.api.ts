@@ -1,6 +1,7 @@
 import { query } from "@solidjs/router";
 import { apiClient } from "../../api-client";
-import type { PaginatedResponse, PaginatedResult, PaginationMeta } from "../../types";
+import type { PaginatedResult } from "../../types";
+import { normalizePaginated } from "../../pagination";
 
 /**
  * Shop status enum matching backend TShopStatus
@@ -61,18 +62,6 @@ export interface ShopStats {
   suspendedShops: number;
   inactiveShops: number;
   pendingVerifications: number;
-}
-
-/**
- * Paginated response wrapped by ResponseService.paginated()
- * Matches: byte-forge-backend/src/common/modules/response/response.service.ts
- */
-interface PaginatedStatsResponse<T> {
-  success: boolean;
-  message: string;
-  data: T[];
-  meta: PaginationMeta;
-  timestamp: string;
 }
 
 export interface ShopTranslationDetail {
@@ -163,27 +152,8 @@ export const getShops = query(
     const qs = searchParams.toString();
     const url = qs ? `/admin/shops?${qs}` : "/admin/shops";
     
-    const response = await apiClient<PaginatedStatsResponse<Shop> | PaginatedResponse<Shop> | unknown>(url, { unwrapData: false });
-
-    // Handle wrapped response from ResponseService.paginated()
-    // Format: { success, message, data, meta, timestamp }
-    if (response && typeof response === 'object' && 'data' in response && 'meta' in response && 'success' in response) {
-      const paginatedResponse = response as PaginatedStatsResponse<Shop>;
-      return {
-        data: paginatedResponse.data,
-        meta: paginatedResponse.meta,
-      };
-    }
-    
-    // Handle already wrapped { data, meta } format (direct PaginatedResponse)
-    if (response && typeof response === 'object' && 'data' in response && 'meta' in response) {
-      return response as PaginatedResponse<Shop>;
-    }
-
-    throw new Error(
-      `Shops API returned unexpected format. Expected PaginatedResponse but received ${typeof response}. ` +
-      `This may indicate a backend API change or network issue.`
-    );
+    const response = await apiClient<unknown>(url, { unwrapData: false });
+    return normalizePaginated<Shop>(response);
   },
   "shops-list",
 );

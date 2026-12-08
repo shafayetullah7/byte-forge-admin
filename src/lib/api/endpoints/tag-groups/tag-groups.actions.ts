@@ -42,7 +42,7 @@ export const updateTagGroup = action(
  * Note: Fails if the group still contains active tags.
  */
 export const deleteTagGroup = action(async (id: string) => {
-  const result = await apiClient<TagGroup>(`/admin/tag-groups/${id}`, {
+  const result = await apiClient<null>(`/admin/tag-groups/${id}`, {
     method: "DELETE",
   });
   revalidate("tag-groups");
