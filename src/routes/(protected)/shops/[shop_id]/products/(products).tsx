@@ -16,6 +16,10 @@ import {
 import type { PaginatedResult } from "~/lib/api/types";
 import { ProductsTable } from "~/routes/(protected)/products/components/ProductsTable";
 
+export const route: RouteDefinition = {
+  preload: ({ params }) => getAdminProducts({ shopId: params.shop_id!, page: 1, limit: 10, search: undefined }),
+};
+
 export default function ShopProductsRoute() {
   const params = useParams();
   const shopId = () => params.shop_id;
@@ -47,7 +51,7 @@ export default function ShopProductsRoute() {
 
   createEffect(() => {
     debouncedSearch();
-    if (page() !== 1) setPage(1);
+    setPage(1);
   });
 
   const displayProducts = createMemo(() => stableProducts()?.data ?? []);

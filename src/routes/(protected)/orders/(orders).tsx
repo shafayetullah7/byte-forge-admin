@@ -24,7 +24,7 @@ import {
 import { OrdersTable } from "./components/OrdersTable";
 
 export const route: RouteDefinition = {
-  preload: () => getAdminOrders({ limit: 10 }),
+  preload: () => getAdminOrders({ page: 1, limit: 10, search: undefined, status: undefined }),
 };
 
 const ORDER_STATUSES: OrderStatus[] = [
@@ -73,7 +73,7 @@ export default function OrdersPage() {
   createEffect(() => {
     debouncedSearch();
     filters.status;
-    if (page() !== 1) setPage(1);
+    setPage(1);
   });
 
   const displayOrders = createMemo(() => stableOrders()?.data ?? []);

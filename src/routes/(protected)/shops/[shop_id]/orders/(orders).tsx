@@ -11,7 +11,7 @@ import {
 import { OrdersTable } from "~/routes/(protected)/orders/components/OrdersTable";
 
 export const route: RouteDefinition = {
-  preload: ({ params }) => getAdminOrders({ shopId: params.shop_id!, limit: 10 }),
+  preload: ({ params }) => getAdminOrders({ shopId: params.shop_id!, page: 1, limit: 10 }),
 };
 
 export default function ShopOrdersRoute() {

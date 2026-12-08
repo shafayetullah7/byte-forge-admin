@@ -1,8 +1,10 @@
 import { createMemo, createSignal, For, Show, Suspense } from "solid-js";
-import { createAsync, type RouteDefinition } from "@solidjs/router";
+import { createAsync, useAction, type RouteDefinition } from "@solidjs/router";
 import { Meta, Title } from "@solidjs/meta";
 import { Badge } from "~/components/ui/Badge";
 import { Button } from "~/components/ui/Button";
+import { Pagination } from "~/components/ui/Pagination";
+import { normalizePaginated } from "~/lib/api/pagination";
 import { Card } from "~/components/ui/Card";
 import { SafeErrorBoundary, PageErrorFallback } from "~/components/errors";
 import { PageHeader } from "~/components/layout/PageHeader";
@@ -20,7 +22,7 @@ import {
 } from "~/lib/api/endpoints/reviews";
 
 export const route: RouteDefinition = {
-  preload: () => getAdminReviews({ limit: 30 }),
+  preload: () => getAdminReviews({ status: undefined, reportedOnly: undefined, featuredOnly: undefined, removedOnly: undefined, page: 1, limit: 50 }),
 };
 
 const formatDate = (value: string) =>
@@ -37,7 +39,7 @@ const statusBadge = (review: AdminReview) => {
 };
 
 export default function ReviewsModerationPage() {
-  const [refreshTick, setRefreshTick] = createSignal(0);
+  const [page, setPage] = createSignal(1);
   const [statusFilter, setStatusFilter] = createSignal<"" | ReviewStatus>("");
   const [reportedOnly, setReportedOnly] = createSignal(false);
   const [featuredOnly, setFeaturedOnly] = createSignal(false);
@@ -46,12 +48,12 @@ export default function ReviewsModerationPage() {
   const [message, setMessage] = createSignal<string | null>(null);
 
   const reviewsData = createAsync(() => {
-    refreshTick();
     return getAdminReviews({
       status: statusFilter() || undefined,
       reportedOnly: reportedOnly() || undefined,
       featuredOnly: featuredOnly() || undefined,
       removedOnly: removedOnly() || undefined,
+      page: page(),
       limit: 50,
     });
   });
@@ -67,28 +69,32 @@ export default function ReviewsModerationPage() {
     };
   });
 
+  const featureAdminReviewAction = useAction(featureAdminReview);
+  const unfeatureAdminReviewAction = useAction(unfeatureAdminReview);
+  const removeAdminReviewAction = useAction(removeAdminReview);
+  const restoreAdminReviewAction = useAction(restoreAdminReview);
+  const updateAdminReviewReportStatusAction = useAction(updateAdminReviewReportStatus);
   const runAction = async (review: AdminReview, type: string) => {
     setActionId(review.id);
     setMessage(null);
     try {
-      if (type === "feature") await featureAdminReview(review.id);
-      if (type === "unfeature") await unfeatureAdminReview(review.id);
+      if (type === "feature") await featureAdminReviewAction(review.id);
+      if (type === "unfeature") await unfeatureAdminReviewAction(review.id);
       if (type === "remove")
-        await removeAdminReview({
+        await removeAdminReviewAction({
           reviewId: review.id,
           reason: "Removed by admin policy review",
         });
-      if (type === "restore") await restoreAdminReview(review.id);
+      if (type === "restore") await restoreAdminReviewAction(review.id);
 
       if (type === "resolve-report" && review.reports?.[0]) {
-        await updateAdminReviewReportStatus({
+        await updateAdminReviewReportStatusAction({
           reportId: review.reports[0].id,
           status: "RESOLVED",
         });
       }
 
       setMessage("Review moderation updated");
-      setRefreshTick((value) => value + 1);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Moderation failed");
     } finally {
@@ -125,15 +131,15 @@ export default function ReviewsModerationPage() {
             <p class="text-2xl font-bold text-slate-900">{metrics().total}</p>
           </Card>
           <Card class="p-4">
-            <p class="text-xs font-semibold text-slate-500 uppercase">Reported</p>
+            <p class="text-xs font-semibold text-slate-500 uppercase">Reported on page</p>
             <p class="text-2xl font-bold text-amber-700">{metrics().reported}</p>
           </Card>
           <Card class="p-4">
-            <p class="text-xs font-semibold text-slate-500 uppercase">Featured</p>
+            <p class="text-xs font-semibold text-slate-500 uppercase">Featured on page</p>
             <p class="text-2xl font-bold text-primary-green-700">{metrics().featured}</p>
           </Card>
           <Card class="p-4">
-            <p class="text-xs font-semibold text-slate-500 uppercase">Removed</p>
+            <p class="text-xs font-semibold text-slate-500 uppercase">Removed on page</p>
             <p class="text-2xl font-bold text-rose-700">{metrics().removed}</p>
           </Card>
         </div>
@@ -148,7 +154,7 @@ export default function ReviewsModerationPage() {
                     ? "bg-slate-800 text-white"
                     : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
                 }`}
-                onClick={() => setStatusFilter(status)}
+                onClick={() => { setPage(1); setStatusFilter(status); }}
               >
                 {status || "ALL"}
               </button>
@@ -161,7 +167,7 @@ export default function ReviewsModerationPage() {
                 ? "bg-amber-600 text-white"
                 : "bg-white border border-slate-200 text-slate-600"
             }`}
-            onClick={() => setReportedOnly((value) => !value)}
+            onClick={() => { setPage(1); setReportedOnly((value) => !value); }}
           >
             Reported
           </button>
@@ -172,7 +178,7 @@ export default function ReviewsModerationPage() {
                 ? "bg-primary-green-700 text-white"
                 : "bg-white border border-slate-200 text-slate-600"
             }`}
-            onClick={() => setFeaturedOnly((value) => !value)}
+            onClick={() => { setPage(1); setFeaturedOnly((value) => !value); }}
           >
             Featured
           </button>
@@ -183,7 +189,7 @@ export default function ReviewsModerationPage() {
                 ? "bg-rose-600 text-white"
                 : "bg-white border border-slate-200 text-slate-600"
             }`}
-            onClick={() => setRemovedOnly((value) => !value)}
+            onClick={() => { setPage(1); setRemovedOnly((value) => !value); }}
           >
             Removed
           </button>
@@ -283,6 +289,7 @@ export default function ReviewsModerationPage() {
               )}
             </For>
           </div>
+          <Show when={reviewsData()}>{data => <Pagination meta={normalizePaginated(data()).meta} onPageChange={setPage} />}</Show>
         </Suspense>
       </PageShell>
     </SafeErrorBoundary>

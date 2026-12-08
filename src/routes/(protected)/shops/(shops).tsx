@@ -16,7 +16,7 @@ interface FilterState {
 }
 
 export const route: RouteDefinition = {
-  preload: () => getShops(),
+  preload: () => getShops({ page: 1, limit: 10 }),
 };
 
 export default function ShopsPageIndex() {
@@ -61,7 +61,7 @@ export default function ShopsPageIndex() {
     debouncedSearch();
     filters.status;
     filters.verificationStatus;
-    if (page() !== 1) setPage(1);
+    setPage(1);
   });
 
   // Display data - uses stable data during refetch

@@ -3,6 +3,8 @@ import { createMemo, createSignal, For, Show, Suspense } from "solid-js";
 import { createAsync, type RouteDefinition } from "@solidjs/router";
 import { Meta, Title } from "@solidjs/meta";
 import { Badge } from "~/components/ui/Badge";
+import { Pagination } from "~/components/ui/Pagination";
+import { normalizePaginated } from "~/lib/api/pagination";
 import { Card } from "~/components/ui/Card";
 import { SafeErrorBoundary, PageErrorFallback } from "~/components/errors";
 import { PageHeader } from "~/components/layout/PageHeader";
@@ -15,7 +17,7 @@ import {
 } from "~/lib/api/endpoints/articles";
 
 export const route: RouteDefinition = {
-  preload: () => getAdminArticles({ moderationStatus: "PENDING", limit: 50 }),
+  preload: () => getAdminArticles({ moderationStatus: "PENDING", page: 1, limit: 50 }),
 };
 
 const formatDate = (value: string) =>
@@ -35,11 +37,13 @@ const statusBadge = (status: ModerationStatus) => {
 const statusFilters = ["PENDING", "APPROVED", "REJECTED", ""] as const;
 
 export default function ArticlesModerationPage() {
+  const [page, setPage] = createSignal(1);
   const [statusFilter, setStatusFilter] = createSignal<"" | ModerationStatus>("PENDING");
 
   const articlesData = createAsync(() =>
     getAdminArticles({
       moderationStatus: statusFilter() || undefined,
+      page: page(),
       limit: 50,
     }),
   );
@@ -76,15 +80,15 @@ export default function ArticlesModerationPage() {
             <p class="text-2xl font-bold text-slate-900">{metrics().total}</p>
           </Card>
           <Card class="p-4">
-            <p class="text-xs font-semibold text-slate-500 uppercase">Pending</p>
+            <p class="text-xs font-semibold text-slate-500 uppercase">Pending on page</p>
             <p class="text-2xl font-bold text-amber-700">{metrics().pending}</p>
           </Card>
           <Card class="p-4">
-            <p class="text-xs font-semibold text-slate-500 uppercase">Approved</p>
+            <p class="text-xs font-semibold text-slate-500 uppercase">Approved on page</p>
             <p class="text-2xl font-bold text-primary-green-700">{metrics().approved}</p>
           </Card>
           <Card class="p-4">
-            <p class="text-xs font-semibold text-slate-500 uppercase">Editor's Pick</p>
+            <p class="text-xs font-semibold text-slate-500 uppercase">Editor's Pick on page</p>
             <p class="text-2xl font-bold text-indigo-700">{metrics().editorsPick}</p>
           </Card>
         </div>
@@ -99,7 +103,7 @@ export default function ArticlesModerationPage() {
                     ? "bg-slate-800 text-white"
                     : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
                 }`}
-                onClick={() => setStatusFilter(status)}
+                onClick={() => { setPage(1); setStatusFilter(status); }}
               >
                 {status || "ALL"}
               </button>
@@ -160,6 +164,7 @@ export default function ArticlesModerationPage() {
               )}
             </For>
           </div>
+          <Show when={articlesData()}>{data => <Pagination meta={normalizePaginated(data()).meta} onPageChange={setPage} />}</Show>
         </Suspense>
       </PageShell>
     </SafeErrorBoundary>

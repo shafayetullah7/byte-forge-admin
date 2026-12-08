@@ -19,7 +19,7 @@ import { getAdminUsers, type AdminUserSummary } from "~/lib/api/endpoints/users"
 import type { PaginatedResult } from "~/lib/api/types";
 
 export const route: RouteDefinition = {
-  preload: () => getAdminUsers({ limit: 10 }),
+  preload: () => getAdminUsers({ page: 1, limit: 10, search: undefined }),
 };
 
 export default function CustomersPage() {
@@ -49,7 +49,7 @@ export default function CustomersPage() {
 
   createEffect(() => {
     debouncedSearch();
-    if (page() !== 1) setPage(1);
+    setPage(1);
   });
 
   const displayUsers = createMemo(() => stableUsers()?.data ?? []);

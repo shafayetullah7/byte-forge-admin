@@ -23,7 +23,7 @@ import type { ProductStatus } from "~/lib/api/endpoints/products";
 import { ProductsTable } from "./components/ProductsTable";
 
 export const route: RouteDefinition = {
-  preload: () => getAdminProducts({ limit: 10 }),
+  preload: () => getAdminProducts({ page: 1, limit: 10, search: undefined, status: undefined }),
 };
 
 const PRODUCT_STATUSES: ProductStatus[] = ["ACTIVE", "DRAFT", "ARCHIVED"];
@@ -61,7 +61,7 @@ export default function ProductsPage() {
   createEffect(() => {
     debouncedSearch();
     filters.status;
-    if (page() !== 1) setPage(1);
+    setPage(1);
   });
 
   const displayProducts = createMemo(() => stableProducts()?.data ?? []);
